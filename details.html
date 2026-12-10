@@ -3,146 +3,199 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Land Details</title>
+    <meta name="color-scheme" content="light dark">
+    <script>try{const s=localStorage.getItem('color-scheme');if(s==='light'||s==='dark')document.querySelector('meta[name="color-scheme"]').content=s;}catch{}</script>
+    <title>Länderdetails – Weltzeituhr</title>
+    <meta name="description" content="Live-Ortszeit, Zeitzone, aktuelles Wetter, kommende Feiertage und Basisinformationen zu jedem Land der Welt.">
+
+    <!-- Open Graph / Facebook / WhatsApp -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://clasherhd.github.io/weltuhrzeit/details.html">
+    <meta property="og:title" content="Länderdetails – Weltzeituhr">
+    <meta property="og:description" content="Live-Ortszeit, Zeitzone, aktuelles Wetter, kommende Feiertage und Basisinformationen zu jedem Land der Welt.">
+    <meta property="og:image" content="https://raw.githubusercontent.com/ClasherHD/weltuhrzeit/main/preview.png">
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230e131b' stroke='%2360a5fa' stroke-width='2.5'/%3E%3Cpath d='M16 8v8l5 3' fill='none' stroke='%23f2f5f9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="preconnect" href="https://flagcdn.com" crossorigin>
+    <link rel="preload" href="./countries.json" as="fetch" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=optional" media="print" onload="this.onload=null;this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=optional"></noscript>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/app.js"></script>
 </head>
 <body>
-    <video id="mc-video-bg" class="mc-video-bg" autoplay loop muted playsinline preload="auto">
-        <source src="Timelapse_compressed.mp4" type="video/mp4">
-        <source src="Timelapse.mp4" type="video/mp4">
-    </video>
-    <div class="background-overlay"></div>
-    <main class="container">
-        <header>
-            <h1>Details</h1>
-            <div class="controls">
-                <a href="index.html" class="glass-btn">Zurück zur Übersicht</a>
-                <button id="toggle-format" class="glass-btn">24h / 12h</button>
+    <a href="#main-content" class="skip-link">Zum Inhalt springen</a>
+
+    <div class="sky-backdrop" id="sky-backdrop" data-phase="day" aria-hidden="true"></div>
+    <video id="timelapse-video" class="timelapse-video" muted playsinline preload="none" width="1280" height="720" poster="assets/timelapse-poster.webp" data-src-webm="assets/timelapse.webm" data-src-mp4="assets/timelapse.mp4" aria-hidden="true"></video>
+    <div class="sky-scrim" aria-hidden="true"></div>
+
+    <header class="site-header">
+        <a href="index.html" class="ctrl-btn back-link">← Übersicht</a>
+        <div class="local-clock" role="group" aria-label="Deine Ortszeit">
+            <span class="local-clock-label">Ortszeit</span>
+            <time id="local-time" class="clock-time">--:--:--</time>
+        </div>
+        <div class="header-controls">
+            <button type="button" id="toggle-format" class="ctrl-btn" aria-pressed="true">24h</button>
+            <button type="button" id="toggle-timelapse" class="ctrl-btn" aria-pressed="true">Timelapse</button>
+            <button type="button" id="toggle-theme" class="ctrl-btn"><span class="visually-hidden">Farbschema wechseln: </span><span class="theme-opt theme-opt-light"><span aria-hidden="true">☀</span> Hell</span><span class="theme-opt theme-opt-dark"><span aria-hidden="true">☾</span> Dunkel</span></button>
+        </div>
+    </header>
+
+    <main id="main-content" class="page-main details-main" tabindex="-1">
+        <section id="detail-error" class="empty-state" hidden>
+            <h1>Land nicht gefunden</h1>
+            <p>Der angeforderte Ländercode konnte nicht gefunden werden.</p>
+            <a href="index.html" class="ctrl-btn">Zurück zur Übersicht</a>
+        </section>
+
+        <article id="detail-card" class="detail-shell">
+            <div class="detail-hero">
+                <img id="detail-flag" class="detail-flag" width="80" height="60" alt="">
+                <div class="detail-heading-group">
+                    <p id="detail-region-crumb" class="detail-crumb">…</p>
+                    <h1 id="detail-name" class="detail-title">Lade…</h1>
+                    <p id="detail-greeting" class="detail-greeting">…</p>
+                </div>
+                <button type="button" id="detail-fav" class="fav-btn" aria-pressed="false" aria-label="Als Favorit speichern"></button>
             </div>
-        </header>
-        
-        <section class="clock-section" id="detail-section">
-            <div class="card glass" style="position: relative;">
-                <button id="detail-fav" class="fav-btn" onclick="toggleFavorite(new URLSearchParams(window.location.search).get('country'), event)">☆</button>
-                <div class="country-info">
-                    <img src="" width="40" alt="Flagge" class="flag-img" id="detail-flag">
-                    <div class="name-box">
-                        <h2 class="country-name" id="detail-name">Lade...</h2>
-                        <span class="greeting" id="detail-greeting">Guten Tag</span>
-                    </div>
-                </div>
-                <div class="time-display">
-                    <span class="time" id="detail-time">00:00:00</span>
-                    <span class="date" id="detail-date">Montag, 1. Januar</span>
-                </div>
-                
-                <div class="card-divider"></div>
-                
+
+            <div class="detail-clock-block">
+                <time id="detail-time" class="clock-time detail-clock">--:--:--</time>
+                <p id="detail-date" class="detail-date">--</p>
+                <p id="detail-offset" class="detail-offset">--</p>
+            </div>
+
+            <div id="detail-daybar" class="daybar" role="group" aria-label="Tageszeit-Vergleich"></div>
+
+            <section class="detail-section" aria-labelledby="heading-live-data">
+                <h2 id="heading-live-data" class="section-subtitle">Aktuelle Daten</h2>
                 <div class="meta-grid">
                     <div class="meta-item">
-                        <span class="meta-icon">🏛️</span>
+                        <span class="meta-icon" id="detail-capital-icon" data-icon="capital" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Hauptstadt</span>
-                            <span class="meta-value" id="detail-capital">Lade...</span>
+                            <span class="meta-value" id="detail-capital">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon" id="detail-weather-icon">🌡️</span>
+                        <span class="meta-icon" id="detail-weather-icon" data-icon="thermometer" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Wetter</span>
-                            <span class="meta-value" id="detail-weather">Lade...</span>
+                            <span class="meta-value" id="detail-weather">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">🌍</span>
+                        <span class="meta-icon" id="detail-tz-icon" data-icon="globe" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Zeitzone</span>
-                            <span class="meta-value" id="detail-tz">Lade...</span>
+                            <span class="meta-value" id="detail-tz">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">💶</span>
+                        <span class="meta-icon" id="detail-currency-icon" data-icon="currency" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Währung</span>
-                            <span class="meta-value" id="detail-currency">Lade...</span>
+                            <span class="meta-value" id="detail-currency">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">🗣️</span>
+                        <span class="meta-icon" id="detail-language-icon" data-icon="language" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Sprache</span>
-                            <span class="meta-value" id="detail-language">Lade...</span>
+                            <span class="meta-value" id="detail-language">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">🎉</span>
+                        <span class="meta-icon" id="detail-holiday-icon" data-icon="holiday" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Nächster Feiertag</span>
-                            <span class="meta-value" id="detail-holiday">Lade...</span>
+                            <span class="meta-value" id="detail-holiday">Lade…</span>
                         </div>
                     </div>
                 </div>
+                <details id="detail-holidays-more" class="holidays-more" hidden>
+                    <summary>Weitere kommende Feiertage</summary>
+                    <ul id="detail-holidays-list"></ul>
+                </details>
+            </section>
 
-                <div class="card-divider"></div>
-                
-                <h3 class="section-subtitle">Basisinformationen</h3>
+            <section class="detail-section" aria-labelledby="heading-base-data">
+                <h2 id="heading-base-data" class="section-subtitle">Basisinformationen</h2>
                 <div class="meta-grid secondary-meta">
                     <div class="meta-item">
-                        <span class="meta-icon">👥</span>
+                        <span class="meta-icon" id="detail-population-icon" data-icon="population" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Einwohner</span>
-                            <span class="meta-value" id="detail-population">Lade...</span>
+                            <span class="meta-value" id="detail-population">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">🗺️</span>
+                        <span class="meta-icon" id="detail-region-icon" data-icon="region" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Region</span>
-                            <span class="meta-value" id="detail-region">Lade...</span>
+                            <span class="meta-value" id="detail-region">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">📏</span>
+                        <span class="meta-icon" id="detail-area-icon" data-icon="area" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Fläche</span>
-                            <span class="meta-value" id="detail-area">Lade...</span>
+                            <span class="meta-value" id="detail-area">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">🌐</span>
+                        <span class="meta-icon" id="detail-tld-icon" data-icon="tld" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Internet (TLD)</span>
-                            <span class="meta-value" id="detail-tld">Lade...</span>
+                            <span class="meta-value" id="detail-tld">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">📞</span>
+                        <span class="meta-icon" id="detail-idd-icon" data-icon="phone" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Vorwahl</span>
-                            <span class="meta-value" id="detail-idd">Lade...</span>
+                            <span class="meta-value" id="detail-idd">Lade…</span>
                         </div>
                     </div>
                     <div class="meta-item">
-                        <span class="meta-icon">🚗</span>
+                        <span class="meta-icon" id="detail-driving-icon" data-icon="car" aria-hidden="true"></span>
                         <div class="meta-text">
                             <span class="meta-label">Verkehr</span>
-                            <span class="meta-value" id="detail-driving">Lade...</span>
+                            <span class="meta-value" id="detail-driving">Lade…</span>
+                        </div>
+                    </div>
+                    <div class="meta-item">
+                        <span class="meta-icon" id="detail-coords-icon" data-icon="coords" aria-hidden="true"></span>
+                        <div class="meta-text">
+                            <span class="meta-label">Koordinaten</span>
+                            <span class="meta-value" id="detail-coords">Lade…</span>
                         </div>
                     </div>
                 </div>
-                
-                <div style="margin-top: 2rem; text-align: center;">
-                    <a href="index.html" class="glass-btn">Zurück zur Übersicht</a>
-                </div>
+            </section>
+
+            <div class="detail-footer-actions">
+                <a href="index.html" class="ctrl-btn">← Zurück zur Übersicht</a>
             </div>
-        </section>
+        </article>
     </main>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment-timezone/0.5.43/moment-timezone-with-data.min.js"></script>
-    <script src="script.js?v=3"></script>
+    <footer class="site-footer">
+        <p class="footer-credits">Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · Feiertage: <a href="https://date.nager.at/" target="_blank" rel="noopener noreferrer">Nager.Date</a></p>
+        <button type="button" id="privacy-settings-btn" class="link-btn">Datenschutz-Einstellungen</button>
+    </footer>
+
+    <aside id="cookie-bar" class="cookie-bar" aria-label="Datenschutz-Hinweis" hidden>
+        <h2 class="cookie-title">Privatsphäre &amp; Tracking</h2>
+        <p class="cookie-text">Diese Website nutzt anonymisiertes Google Analytics (G-F7HTCX5654), um Seitenaufrufe und beliebte Länder auszuwerten.</p>
+        <div class="cookie-actions">
+            <button type="button" id="cookie-accept" class="ctrl-btn ctrl-btn-primary">Erlauben</button>
+            <button type="button" id="cookie-decline" class="ctrl-btn">Nur essenzielle</button>
+        </div>
+    </aside>
 </body>
 </html>
