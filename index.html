@@ -1,62 +1,104 @@
 <!DOCTYPE html>
 <html lang="de">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Weltzeituhr Dashboard – Wetter & Feiertage</title>
-    <meta name="description"
-        content="Live-Uhrzeiten, Wetterdaten und Feiertage für alle Länder der Welt in einem modernen Dashboard.">
+    <meta name="color-scheme" content="light dark">
+    <script>try{const s=localStorage.getItem('color-scheme');if(s==='light'||s==='dark')document.querySelector('meta[name="color-scheme"]').content=s;}catch{}</script>
+    <title>Weltzeituhr Dashboard – Wetter &amp; Feiertage</title>
+    <meta name="description" content="Live-Uhrzeiten, Wetterdaten und Feiertage für alle Länder der Welt in einem modernen Dashboard.">
 
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://clasherhd.github.io/weltuhrzeit/">
     <meta property="og:title" content="Weltzeituhr Dashboard – Die ganze Welt im Blick">
-    <meta property="og:description"
-        content="Echtzeit-Uhrzeiten, aktuelles Wetter und kommende Feiertage für über 250 Länder.">
+    <meta property="og:description" content="Echtzeit-Uhrzeiten, aktuelles Wetter und kommende Feiertage für über 250 Länder.">
     <meta property="og:image" content="https://raw.githubusercontent.com/ClasherHD/weltuhrzeit/main/preview.png">
 
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230e131b' stroke='%2360a5fa' stroke-width='2.5'/%3E%3Cpath d='M16 8v8l5 3' fill='none' stroke='%23f2f5f9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=3">
+    <link rel="preconnect" href="https://flagcdn.com" crossorigin>
+    <link rel="preload" href="./countries.json" as="fetch" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=optional" media="print" onload="this.onload=null;this.media='all'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=optional"></noscript>
+    <link rel="stylesheet" href="css/styles.css">
+    <script type="module" src="js/app.js"></script>
 </head>
-
 <body>
-    <video id="mc-video-bg" class="mc-video-bg" autoplay loop muted playsinline preload="auto">
-        <source src="Timelapse_compressed.mp4" type="video/mp4">
-        <source src="Timelapse.mp4" type="video/mp4">
-    </video>
-    <div class="background-overlay"></div>
-    <main class="container">
-        <header>
-            <h1>Weltzeituhr</h1>
-            <div class="controls">
-                <button id="toggle-format" class="glass-btn">24h / 12h</button>
-            </div>
-        </header>
+    <a href="#main-content" class="skip-link">Zum Inhalt springen</a>
 
-        <div class="search-container">
-            <input type="text" id="search-input" class="glass-input" placeholder="Land suchen (z.B. Japan, Kanada)...">
-            <button id="toggle-fav-filter" class="glass-btn fav-filter-btn">★ Favoriten</button>
+    <div class="sky-backdrop" id="sky-backdrop" data-phase="day" aria-hidden="true"></div>
+    <video id="timelapse-video" class="timelapse-video" muted playsinline preload="none" width="1280" height="720" poster="assets/timelapse-poster.webp" data-src-webm="assets/timelapse.webm" data-src-mp4="assets/timelapse.mp4" aria-hidden="true"></video>
+    <div class="sky-scrim" aria-hidden="true"></div>
+
+    <header class="site-header">
+        <h1 class="brand-title">Weltzeituhr</h1>
+        <div class="local-clock" role="group" aria-label="Deine Ortszeit">
+            <span class="local-clock-label">Ortszeit</span>
+            <time id="local-time" class="clock-time">--:--:--</time>
         </div>
+        <div class="header-controls">
+            <button type="button" id="toggle-format" class="ctrl-btn" aria-pressed="true">24h</button>
+            <button type="button" id="toggle-timelapse" class="ctrl-btn" aria-pressed="true">Timelapse</button>
+            <button type="button" id="toggle-theme" class="ctrl-btn"><span class="visually-hidden">Farbschema wechseln: </span><span class="theme-opt theme-opt-light"><span aria-hidden="true">☀</span> Hell</span><span class="theme-opt theme-opt-dark"><span aria-hidden="true">☾</span> Dunkel</span></button>
+        </div>
+    </header>
 
-        <div id="loading" class="loading-spinner">Lade Länderdaten...</div>
+    <main id="main-content" class="page-main" tabindex="-1">
+        <search class="toolbar" aria-label="Länder filtern und suchen">
+            <div class="search-box">
+                <label for="search-input" class="visually-hidden">Land, Hauptstadt oder Zeitzone suchen</label>
+                <input type="search" id="search-input" class="search-input" placeholder="Land, Hauptstadt, Code oder Zeitzone suchen…" autocomplete="off">
+                <button type="button" id="search-clear" class="search-clear" aria-label="Suche leeren" hidden>×</button>
+            </div>
+            <div class="toolbar-row">
+                <div id="region-filters" class="filter-pills" role="group" aria-label="Nach Region filtern">
+                    <button type="button" class="pill-btn is-active" data-region="all" aria-pressed="true">Alle</button>
+                    <button type="button" id="toggle-fav-filter" class="pill-btn fav-pill" aria-pressed="false">Favoriten <span id="fav-count" class="pill-count">0</span></button>
+                    <button type="button" class="pill-btn" data-region="Europa" aria-pressed="false">Europa</button>
+                    <button type="button" class="pill-btn" data-region="Asien" aria-pressed="false">Asien</button>
+                    <button type="button" class="pill-btn" data-region="Afrika" aria-pressed="false">Afrika</button>
+                    <button type="button" class="pill-btn" data-region="Amerika" aria-pressed="false">Amerika</button>
+                    <button type="button" class="pill-btn" data-region="Ozeanien" aria-pressed="false">Ozeanien</button>
+                    <button type="button" class="pill-btn" data-region="Antarktis" aria-pressed="false">Antarktis</button>
+                </div>
+                <div class="toolbar-tools">
+                    <label for="sort-select" class="visually-hidden">Sortierung</label>
+                    <select id="sort-select" class="sort-select">
+                        <option value="name">A–Z</option>
+                        <option value="offset">Uhrzeit (Ost → West)</option>
+                        <option value="population">Einwohner</option>
+                    </select>
+                    <div class="view-switch" role="group" aria-label="Ansicht">
+                        <button type="button" id="view-compact" class="view-btn is-active" aria-pressed="true">Kompakt</button>
+                        <button type="button" id="view-cards" class="view-btn" aria-pressed="false">Detailkarten</button>
+                    </div>
+                </div>
+            </div>
+        </search>
 
-        <div class="mini-grid" id="mini-container"></div>
-        <div class="countries-grid" id="countries-container" style="display: none;"></div>
+        <p id="results-status" class="results-status" aria-live="polite"></p>
+        <div id="loading" class="loading-state" role="status">Lade Länderdaten…</div>
+        <section id="country-grid" class="country-grid" data-view="compact" aria-label="Länderübersicht"></section>
     </main>
 
-    <div class="modal-overlay" id="modal-overlay">
-        <div class="modal-content" id="modal-content">
-            <!-- Modal card injected via JS -->
+    <dialog id="country-modal" class="country-modal" closedby="any" aria-labelledby="modal-country-name">
+        <div id="modal-body" class="modal-body"></div>
+    </dialog>
+
+    <footer class="site-footer">
+        <p class="footer-credits">Wetter: <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> · Feiertage: <a href="https://date.nager.at/" target="_blank" rel="noopener noreferrer">Nager.Date</a></p>
+        <button type="button" id="privacy-settings-btn" class="link-btn">Datenschutz-Einstellungen</button>
+    </footer>
+
+    <aside id="cookie-bar" class="cookie-bar" aria-label="Datenschutz-Hinweis" hidden>
+        <h2 class="cookie-title">Privatsphäre &amp; Tracking</h2>
+        <p class="cookie-text">Diese Website nutzt anonymisiertes Google Analytics (G-F7HTCX5654), um Seitenaufrufe und beliebte Länder auszuwerten.</p>
+        <div class="cookie-actions">
+            <button type="button" id="cookie-accept" class="ctrl-btn ctrl-btn-primary">Erlauben</button>
+            <button type="button" id="cookie-decline" class="ctrl-btn">Nur essenzielle</button>
         </div>
-    </div>
-
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.29.4/moment.min.js"></script>
-    <script
-        src="https://cdnjs.cloudflare.com/ajax/libs/moment-timezone/0.5.43/moment-timezone-with-data.min.js"></script>
-    <script src="script.js?v=3"></script>
+    </aside>
 </body>
-
 </html>
